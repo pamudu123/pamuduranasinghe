@@ -857,45 +857,10 @@ function setupChat() {
     });
   }
 
-  // Info popup
-  const infoBtn = document.getElementById('chat-info-btn');
-  const infoPopup = document.getElementById('chat-info-popup');
-
-  if (infoBtn && infoPopup) {
-    infoBtn.textContent = '2.0';
-    infoPopup.innerHTML = `
-      <div class="popup-title">Pamudu AI 2.0</div>
-      <div class="popup-section">
-        <div class="popup-label">What's new:</div>
-        <ul>
-          <li>Faster answers that appear as they're written. <span class="new-badge">NEW</span></li>
-          <li>Projects, articles, videos and experience shown as cards. <span class="new-badge">NEW</span></li>
-          <li>It can ask you a question to tailor the answer. <span class="new-badge">NEW</span></li>
-          <li>Follow-up question suggestions.</li>
-        </ul>
-      </div>
-      <div class="popup-section">
-        <div class="popup-label">Under the hood:</div>
-        <ul>
-          <li>Live data from GitHub, Medium and YouTube.</li>
-          <li>Send Pamudu a message, with your review before it goes.</li>
-        </ul>
-      </div>
-      <p class="popup-note">Runs on free-tier services, so replies may sometimes take a little longer.</p>
-    `;
-
-    infoBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      infoPopup.classList.toggle('show');
-    });
-
-    // Close the popup on any click: on the popup itself or anywhere else
-    document.addEventListener('click', (e) => {
-      if (e.target !== infoBtn) infoPopup.classList.remove('show');
-    });
-
-    // Clicks inside the chat iframe never reach this page; they show up as
-    // the window losing focus instead.
-    window.addEventListener('blur', () => infoPopup.classList.remove('show'));
-  }
+  // The version badge and its "what's new" popup are no longer shown. Every
+  // page still ships their markup, so take them out here.
+  ['chat-info-btn', 'chat-info-popup'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+  });
 }
