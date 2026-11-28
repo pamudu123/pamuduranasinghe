@@ -287,7 +287,11 @@ const JOURNAL_DATA = [
     name: "Guess The Country",
     link: "https://medium.com/@pamudu1111/guess-the-country-4b983ff36616"
   }
-]; document.addEventListener('DOMContentLoaded', () => {
+];
+
+// Fill in the page's own content (the About page and the Journal list are
+// rendered from the data above; articles are plain HTML).
+function renderPage() {
   const page = document.body.dataset.page || 'me';
 
   if (page === 'me') {
@@ -295,9 +299,108 @@ const JOURNAL_DATA = [
   } else if (page === 'journal') {
     renderJournal(JOURNAL_DATA);
   }
+}
 
+document.addEventListener('DOMContentLoaded', () => {
+  renderPage();
   setupChat();
+  setupPageSwaps();
 });
+
+// Moving between the site's own pages swaps the page content in place instead
+// of loading a new document. The Pamudu AI panel is part of the document, so a
+// normal page load rebuilds it and the conversation in it starts over; this
+// keeps the panel, and the chat in it, alive while the visitor browses.
+function setupPageSwaps() {
+  if (!window.history || !window.DOMParser || !window.fetch) return;
+
+  // Styles that belong to the current page only (articles carry their own).
+  const markPageStyles = (root) =>
+    root.querySelectorAll('head style').forEach((el) => el.setAttribute('data-page-style', ''));
+  markPageStyles(document);
+
+  const isSwappable = (url) =>
+    url.origin === window.location.origin && /(\/|\.html)$/.test(url.pathname);
+
+  async function showPage(url, { push }) {
+    let next;
+    try {
+      const response = await fetch(url.href);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      next = new DOMParser().parseFromString(await response.text(), 'text/html');
+    } catch (error) {
+      window.location.href = url.href;
+      return;
+    }
+
+    const nextMain = next.querySelector('main');
+    const main = document.querySelector('main');
+    if (!nextMain || !main) {
+      window.location.href = url.href;
+      return;
+    }
+
+    // The address changes first, so relative links and images in the new
+    // content resolve against the new page.
+    if (push) window.history.pushState({}, '', url.href);
+
+    document.title = next.title;
+    document.body.dataset.page = next.body.dataset.page || 'me';
+
+    document.querySelectorAll('head style[data-page-style]').forEach((el) => el.remove());
+    next.querySelectorAll('head style').forEach((el) => {
+      const style = document.createElement('style');
+      style.setAttribute('data-page-style', '');
+      style.textContent = el.textContent;
+      document.head.appendChild(style);
+    });
+
+    main.className = nextMain.className;
+    main.innerHTML = nextMain.innerHTML;
+
+    // Nav links are relative, so take their targets and active state from the
+    // new page. The Pamudu AI button stays as it is.
+    const brand = document.querySelector('.nav-brand');
+    const nextBrand = next.querySelector('.nav-brand');
+    if (brand && nextBrand) brand.setAttribute('href', nextBrand.getAttribute('href'));
+    const links = document.querySelectorAll('.nav-links a:not(#chat-toggle)');
+    const nextLinks = next.querySelectorAll('.nav-links a:not(#chat-toggle)');
+    links.forEach((link, index) => {
+      const nextLink = nextLinks[index];
+      if (!nextLink) return;
+      link.setAttribute('href', nextLink.getAttribute('href'));
+      link.className = nextLink.className;
+    });
+
+    renderPage();
+
+    const target = url.hash && document.getElementById(decodeURIComponent(url.hash.slice(1)));
+    if (target) target.scrollIntoView();
+    else if (push) window.scrollTo(0, 0);
+  }
+
+  document.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest && event.target.closest('a[href]');
+    if (!link || link.id === 'chat-toggle') return;
+    if (link.target && link.target !== '_self') return;
+    if (link.hasAttribute('download')) return;
+
+    const url = new URL(link.href, window.location.href);
+    if (!isSwappable(url)) return;
+    // A link to a spot on the page we are already on: let the browser scroll.
+    if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return;
+
+    event.preventDefault();
+    showPage(url, { push: true });
+  });
+
+  // Back and forward buttons.
+  window.addEventListener('popstate', () => {
+    showPage(new URL(window.location.href), { push: false });
+  });
+}
 
 // Monochrome line icons (24x24, drawn with currentColor)
 const ICONS = {
